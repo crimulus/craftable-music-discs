@@ -1,6 +1,5 @@
 
 import json
-import shutil
 import zipfile
 from pathlib import Path
 
@@ -34,7 +33,9 @@ DISCS = [
     "tears",
     "lava_chicken",
     "bounce",
+    "flurry"
 ]
+
 
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -43,14 +44,16 @@ def write_json(path, data):
         encoding="utf-8"
     )
 
+
 # Remove old output to prevent stale files.
 if OUTPUT_ZIP.exists():
     OUTPUT_ZIP.unlink()
 
+
 # pack.mcmeta goes directly inside the datapack root.
 write_json(OUTPUT_DIR / "pack.mcmeta", {
     "pack": {
-        "description": f"{PACK_DESCRIPTION}",
+        "description": PACK_DESCRIPTION,
         "min_format": [121, 0],
         "max_format": [121, 0]
     }
@@ -58,14 +61,16 @@ write_json(OUTPUT_DIR / "pack.mcmeta", {
 
 print(f"Created raw datapack directory: {OUTPUT_DIR.resolve()}")
 
+
 for disc in DISCS:
     item_id = f"minecraft:music_disc_{disc}"
     recipe_id = f"{NAMESPACE}:duplicate_{disc}"
     advancement_id = f"{NAMESPACE}:crafted/{disc}"
     function_id = f"{NAMESPACE}:duplicate/{disc}"
 
+    # Recipe
     write_json(
-        OUTPUT_DIR / "data" / "recipe" / f"duplicate_{disc}.json",
+        OUTPUT_DIR / "data" / NAMESPACE / "recipe" / f"duplicate_{disc}.json",
         {
             "type": "minecraft:crafting_shaped",
             "pattern": [
@@ -86,8 +91,9 @@ for disc in DISCS:
         }
     )
 
+    # Advancement
     write_json(
-        OUTPUT_DIR / "data" / "advancement" / "crafted" / f"{disc}.json",
+        OUTPUT_DIR / "data" / NAMESPACE / "advancement" / "crafted" / f"{disc}.json",
         {
             "criteria": {
                 "crafted_disc": {
@@ -103,21 +109,44 @@ for disc in DISCS:
         }
     )
 
-    function_path = OUTPUT_DIR / "data" / "function" / "duplicate" / f"{disc}.mcfunction"
+    # Function
+    function_path = (
+        OUTPUT_DIR / "data" / NAMESPACE /
+        "function" / "duplicate" / f"{disc}.mcfunction"
+    )
+
     function_path.parent.mkdir(parents=True, exist_ok=True)
-    function_path.write_text((
+
+    function_path.write_text(
         f"give @s {item_id}\n"
-        f"advancement revoke @s only {advancement_id}\n"
-    ), encoding="utf-8")
+        f"advancement revoke @s only {advancement_id}\n",
+        encoding="utf-8"
+    )
+
 
 print(f"Generated {len(DISCS)} recipes, advancements, and functions")
 
+
+# Create ZIP containing ONLY pack.mcmeta and data/.
+print("Creating ZIP archive...")
+
 with zipfile.ZipFile(OUTPUT_ZIP, "w", zipfile.ZIP_DEFLATED) as pack:
-    for path in sorted(OUTPUT_DIR.rglob("*")):
+
+    # pack.mcmeta at the ZIP root.
+    pack.write(
+        OUTPUT_DIR / "pack.mcmeta",
+        "pack.mcmeta"
+    )
+
+    # Include only files inside data/.
+    data_dir = OUTPUT_DIR / "data"
+
+    for path in sorted(data_dir.rglob("*")):
         if path.is_file():
             pack.write(
                 path,
                 path.relative_to(OUTPUT_DIR)
             )
+
 
 print(f"Created ZIP: {OUTPUT_ZIP.resolve()}")
